@@ -19,6 +19,8 @@ require_relative "fuzzy_timestamp/version"
 module FuzzyTimestamp
   FORMAT = /\A(\d{4})(?:-(\d{2})(?:-(\d{2})(?:T(\d{2}):(\d{2}))?)?)?\z/
   SEPARATOR = %r{[/.\-]}
+  # 書かれた年。3〜4桁か、「年」が続く1〜2桁 (「9/5」は月日、「57」だけでは年と読まない)。4桁にそろえて保存する。
+  YEAR = /(\d{3,4}|\d{1,2}(?=年))/
   # 末尾の時刻。「14:30」「14時」「14時30分」。日付とは空白か「T」で区切るか、「日」に続けて書く。
   TIME = /(?:\A|[\sT]|(?<=日))(\d{1,2})(?::(\d{2})|時(?:(\d{1,2})分)?)\z/
   WORDS = {
@@ -74,9 +76,9 @@ module FuzzyTimestamp
 
     case text
     when /\A(\d{4})(\d{2})(\d{2})\z/ then join(Regexp.last_match(1), Regexp.last_match(2), Regexp.last_match(3))
-    when /\A(\d{4})年?\z/ then Regexp.last_match(1)
-    when /\A(\d{4})(?:#{SEPARATOR}|年)(\d{1,2})月?\z/ then join(Regexp.last_match(1), Regexp.last_match(2))
-    when /\A(\d{4})(?:#{SEPARATOR}|年)(\d{1,2})(?:#{SEPARATOR}|月)(\d{1,2})日?\z/
+    when /\A#{YEAR}年?\z/ then join(Regexp.last_match(1))
+    when /\A#{YEAR}(?:#{SEPARATOR}|年)(\d{1,2})月?\z/ then join(Regexp.last_match(1), Regexp.last_match(2))
+    when /\A#{YEAR}(?:#{SEPARATOR}|年)(\d{1,2})(?:#{SEPARATOR}|月)(\d{1,2})日?\z/
       join(Regexp.last_match(1), Regexp.last_match(2), Regexp.last_match(3))
     when /\A(\d{1,2})(?:#{SEPARATOR}|月)(\d{1,2})日?\z/
       join(today.year.to_s, Regexp.last_match(1), Regexp.last_match(2)) if today
@@ -126,7 +128,7 @@ module FuzzyTimestamp
     parts = parts(value)
     return "日付不明" unless parts[:year]
 
-    date = [ "#{parts[:year]}年", parts[:month] && "#{parts[:month]}月", parts[:day] && "#{parts[:day]}日" ].compact.join
+    date = [ "#{parts[:year].to_i}年", parts[:month] && "#{parts[:month]}月", parts[:day] && "#{parts[:day]}日" ].compact.join
     parts[:hour] ? "#{date} #{parts[:hour]}:#{format('%02d', parts[:minute].to_i)}" : date
   end
 
@@ -139,14 +141,14 @@ module FuzzyTimestamp
     parts[:hour] ? "#{date} #{parts[:hour]}:#{format('%02d', parts[:minute].to_i)}" : date
   end
 
-  # 年・月・日・時・分 (先頭の 0 は落とす)。無い部分は nil。
+  # 年・月・日・時・分 (先頭の 0 は落とす。年だけは4桁のまま: 入力欄に戻して読み直せるように)。無い部分は nil。
   def parts(value)
     captures = FORMAT.match(value.to_s)&.captures || []
     year, *rest = captures
     %i[year month day hour minute].zip([ year, *rest.map { |part| part&.to_i&.to_s } ]).to_h
   end
 
-  def join(year, *rest) = [ year, *rest.map { |part| pad(part) } ].join("-")
+  def join(year, *rest) = [ year.rjust(4, "0"), *rest.map { |part| pad(part) } ].join("-")
 
   def pad(part) = part.to_s.rjust(2, "0")
 end

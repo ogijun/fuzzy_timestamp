@@ -47,6 +47,11 @@ It also reads Japanese era years (和暦): `明治` `大正` `昭和` `平成` `
 and `元年`, as in `令和元年5月1日`, `H31.4.30`, `S50年3月`. Only the year is converted; the value is stored
 in the Western calendar as usual. A new era starts on the day of the change, so `平成31年4月30日` and
 `令和元年5月1日` read, while `平成31年5月1日` and `令和元年4月30日` are unreadable.
+
+Years below 1000 are stored with four digits (`794年10月22日` → `"0794-10-22"`), so the strings still
+sort, and `label` drops the leading zeros (`794年10月22日`). A year of one or two digits needs `年`
+(`57年` → `"0057"`): `57` alone is unreadable, and `9/5` is still a month and a day.
+
 Pass `now:` in your application's time zone (e.g. `Time.current` in Rails).
 
 **`now:` is optional since 0.2.0.** Without it, input that depends on today is unreadable: a date

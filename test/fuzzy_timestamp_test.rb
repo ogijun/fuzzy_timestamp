@@ -118,6 +118,21 @@ class FuzzyTimestampTest < Minitest::Test
     assert_nil FuzzyTimestamp.parse("不明")
   end
 
+  def test_reads_years_below_1000_as_four_digits
+    {
+      "794" => "0794", "794年" => "0794", "794/10" => "0794-10", "794年10月" => "0794-10",
+      "794/10/22" => "0794-10-22", "794年10月22日" => "0794-10-22", "794/10/22 9:05" => "0794-10-22T09:05",
+      "57年" => "0057", "5年" => "0005", "57年1月" => "0057-01", "0794" => "0794"
+    }.each { |text, expected| assert_equal expected, parse(text), text }
+  end
+
+  # 「年」の無い1〜2桁は年として読まない。区切り文字があれば月日 (今年)。
+  def test_a_year_of_one_or_two_digits_needs_the_kanji_for_year
+    assert_equal "57", parse("57")
+    assert_equal "2026-09-05", parse("9/5")
+    assert_equal "9/5", FuzzyTimestamp.parse("9/5")
+  end
+
   def test_now_can_be_a_date
     assert_equal "2026-09-24", FuzzyTimestamp.parse("昨日", now: Date.new(2026, 9, 25))
   end
@@ -152,6 +167,18 @@ class FuzzyTimestampTest < Minitest::Test
     assert_equal "2026年3月", FuzzyTimestamp.label("2026-03")
     assert_equal "2026年", FuzzyTimestamp.label("2026")
     assert_equal "日付不明", FuzzyTimestamp.label(nil)
+  end
+
+  def test_label_drops_leading_zeros_of_the_year
+    assert_equal "794年", FuzzyTimestamp.label("0794")
+    assert_equal "794年10月22日 9:05", FuzzyTimestamp.label("0794-10-22T09:05")
+    assert_equal "57年1月", FuzzyTimestamp.label("0057-01")
+  end
+
+  def test_input_value_reads_back_to_the_same_value
+    [ "0794-10-22T09:05", "0794", "0057-01", "0005", "2026-09-05" ].each do |value|
+      assert_equal value, parse(FuzzyTimestamp.input_value(value)), value
+    end
   end
 
   def test_input_value
