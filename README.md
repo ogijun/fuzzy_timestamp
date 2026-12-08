@@ -40,6 +40,11 @@ FuzzyTimestamp.from_time(Time.now)                      # => e.g. "2026-09-25T10
 `parse` reads `2026/9/25`, `2026-9-25`, `2026.9.25`, `2026年9月25日`, `20260925`, `2026/9`, `2026年9月`,
 `2026`, `9/25` (this year), full-width characters, the words `今日` `昨日` `一昨日` `今月` `先月` `今年` `去年`,
 and a time after a day: `14:30`, `14時`, `14時30分` (`14:30` alone means today).
+
+It also reads Japanese era years (和暦): `明治` `大正` `昭和` `平成` `令和`, the abbreviations `M` `T` `S` `H` `R`,
+and `元年`, as in `令和元年5月1日`, `H31.4.30`, `S50年3月`. Only the year is converted; the value is stored
+in the Western calendar as usual. A new era starts on the day of the change, so `平成31年4月30日` and
+`令和元年5月1日` read, while `平成31年5月1日` and `令和元年4月30日` are unreadable.
 Pass `now:` in your application's time zone (e.g. `Time.current` in Rails).
 
 ## License

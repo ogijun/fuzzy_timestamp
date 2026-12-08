@@ -34,6 +34,17 @@ module FuzzyTimestamp
   }.freeze
   # label(nil) の「日付不明」と対になる書き方。空欄と同じく不明 (nil) として読む。
   UNKNOWN = %w[不明 日付不明].freeze
+  # 元号。改元の日からが新しい元号で (改元の詔書・元号法)、前の元号はその前日までになる。
+  # 明治は慶応4年1月1日に遡って改元した。明治5年までは旧暦だが、月日は書かれたまま西暦の年に付ける。
+  Era = Data.define(:name, :abbreviation, :start)
+  ERAS = [
+    Era.new("明治", "M", Date.new(1868, 1, 1)),
+    Era.new("大正", "T", Date.new(1912, 7, 30)),
+    Era.new("昭和", "S", Date.new(1926, 12, 25)),
+    Era.new("平成", "H", Date.new(1989, 1, 8)),
+    Era.new("令和", "R", Date.new(2019, 5, 1))
+  ].freeze
+  ERA = /\A(#{ERAS.flat_map { |era| [ era.name, era.abbreviation ] }.join('|')})(\d{1,2}|元)(?!\d)/i
 
   module_function
 
@@ -56,6 +67,8 @@ module FuzzyTimestamp
   end
 
   def parse_date(text, today)
+    era = ERA.match(text)
+    return from_era(era) if era
     return WORDS[text].call(today) if WORDS.key?(text)
 
     case text
@@ -67,6 +80,19 @@ module FuzzyTimestamp
     when /\A(\d{1,2})(?:#{SEPARATOR}|月)(\d{1,2})日?\z/
       join(today.year.to_s, Regexp.last_match(1), Regexp.last_match(2))
     end
+  end
+
+  # 「令和元年5月1日」「H31.4.30」の元号と年を西暦の年に置き換えて読む。その元号の期間に掛からない日付は読めない。
+  def from_era(match)
+    index = ERAS.index { |era| [ era.name, era.abbreviation ].include?(match[1].upcase) }
+    era, following = ERAS[index], ERAS[index + 1]
+    year = era.start.year + (match[2] == "元" ? 0 : match[2].to_i - 1)
+    value = parse_date("#{year}#{match.post_match}", nil)
+    return unless value && valid?(value)
+
+    year, month, day = value.split("-").map(&:to_i)
+    first, last = Date.new(year, month || 1, day || 1), Date.new(year, month || -1, day || -1)
+    value if last >= era.start && (following.nil? || first < following.start)
   end
 
   def from_date(date) = date.strftime("%Y-%m-%d")
