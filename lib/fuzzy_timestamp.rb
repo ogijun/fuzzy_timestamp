@@ -51,16 +51,17 @@ module FuzzyTimestamp
   # 書かれた日時を読み取る。「2026/9/25」「2026年9月」「2026」「9/25」(今年)「20260925」「今日」「先月」
   # 「去年」、それに時刻を付けた「2026/9/25 14:30」「昨日 9:05」「14時」(今日) など。全角も読む。
   # 空か「不明」なら nil (不明)。読めないものは書いたまま返す (正しさは valid? で判定する)。
-  def parse(text, now:)
+  # now: を省くと、今日を基準にする書き方 (「9/25」「昨日」「今年」「14:30」) は読めない扱いになる。
+  def parse(text, now: nil)
     text = text.to_s.unicode_normalize(:nfkc).strip
     return if text.empty? || UNKNOWN.include?(text)
 
-    today = now.to_date
+    today = now&.to_date
     time = TIME.match(text)
     date = time ? parse_date(text[0, time.begin(0)].strip, today) : parse_date(text, today)
     return date || text unless time
 
-    date = from_date(today) if text[0, time.begin(0)].strip.empty?
+    date = today && from_date(today) if text[0, time.begin(0)].strip.empty?
     return text unless date && precision(date) == :day
 
     "#{date}T#{pad(time[1])}:#{pad(time[2] || time[3] || '0')}"
@@ -69,7 +70,7 @@ module FuzzyTimestamp
   def parse_date(text, today)
     era = ERA.match(text)
     return from_era(era) if era
-    return WORDS[text].call(today) if WORDS.key?(text)
+    return WORDS[text].call(today) if today && WORDS.key?(text)
 
     case text
     when /\A(\d{4})(\d{2})(\d{2})\z/ then join(Regexp.last_match(1), Regexp.last_match(2), Regexp.last_match(3))
@@ -78,7 +79,7 @@ module FuzzyTimestamp
     when /\A(\d{4})(?:#{SEPARATOR}|年)(\d{1,2})(?:#{SEPARATOR}|月)(\d{1,2})日?\z/
       join(Regexp.last_match(1), Regexp.last_match(2), Regexp.last_match(3))
     when /\A(\d{1,2})(?:#{SEPARATOR}|月)(\d{1,2})日?\z/
-      join(today.year.to_s, Regexp.last_match(1), Regexp.last_match(2))
+      join(today.year.to_s, Regexp.last_match(1), Regexp.last_match(2)) if today
     end
   end
 

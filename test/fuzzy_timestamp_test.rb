@@ -102,6 +102,22 @@ class FuzzyTimestampTest < Minitest::Test
     end
   end
 
+  def test_without_now_input_relative_to_today_is_unreadable
+    [ "9/25", "9月25日", "今日", "昨日", "一昨日", "今月", "先月", "今年", "去年", "14:30", "14時", "昨日 9:05", "9/25 14:30" ].each do |text|
+      assert_equal text, FuzzyTimestamp.parse(text), text
+      refute FuzzyTimestamp.valid?(FuzzyTimestamp.parse(text)), text
+    end
+  end
+
+  def test_without_now_absolute_input_reads_as_usual
+    {
+      "2026/9/25" => "2026-09-25", "2026年9月" => "2026-09", "2026" => "2026", "20260925" => "2026-09-25",
+      "2026/9/25 14:30" => "2026-09-25T14:30", "令和元年5月1日" => "2019-05-01", "H31.4.30 9:05" => "2019-04-30T09:05"
+    }.each { |text, expected| assert_equal expected, FuzzyTimestamp.parse(text), text }
+    assert_nil FuzzyTimestamp.parse("")
+    assert_nil FuzzyTimestamp.parse("不明")
+  end
+
   def test_now_can_be_a_date
     assert_equal "2026-09-24", FuzzyTimestamp.parse("昨日", now: Date.new(2026, 9, 25))
   end
